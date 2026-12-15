@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, createCipheriv, createDecipheriv, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 process.loadEnvFile();
-const { PANEL_PASSWORD, TOKEN_KEY, INGEST_KEY } = process.env;
+const { PANEL_LOGIN = 'admin', PANEL_PASSWORD, TOKEN_KEY, INGEST_KEY } = process.env;
 if (!PANEL_PASSWORD || !/^[a-f0-9]{64}$/i.test(TOKEN_KEY || '') || !INGEST_KEY) throw new Error('Настройте .env');
 const key = Buffer.from(TOKEN_KEY, 'hex');
 mkdirSync('data', { recursive: true, mode: 0o700 });
@@ -59,7 +59,7 @@ app.post('/ingest/:id',(req,res)=>{
   res.sendStatus(204);
 });
 app.use((req,res,next)=>{
-  const expected='Basic '+Buffer.from('admin:'+PANEL_PASSWORD).toString('base64');
+  const expected='Basic '+Buffer.from(PANEL_LOGIN+':'+PANEL_PASSWORD).toString('base64');
   if(!equal(req.headers.authorization,expected)){res.set('WWW-Authenticate','Basic realm="Dash TG Bot"');return res.sendStatus(401);}
   if(!['GET','HEAD'].includes(req.method) && req.headers['x-panel-request']!=='1') return res.sendStatus(403);
   res.set('Cache-Control','no-store');next();
