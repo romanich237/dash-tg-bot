@@ -37,6 +37,10 @@ if [ ! -f .env ]; then
   fi
 fi
 chmod 600 .env
+chmod 700 data
+if ! grep -q '^PM2_ALLOWED_PROCESSES=' .env; then
+  printf '\nPM2_ALLOWED_PROCESSES=\n' >> .env
+fi
 if ! grep -q '^PANEL_PORT=' .env; then
   port=$(node -e 'const s=require("net").createServer(); s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
   printf '\nPANEL_PORT=%s\n' "$port" >> .env
@@ -97,6 +101,8 @@ server {
     ssl_certificate /etc/letsencrypt/live/$domain/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 256k;
+    location ^~ /ingest/ { return 404; }
     location / {
         proxy_pass http://127.0.0.1:$port;
         proxy_set_header Host \$host;

@@ -1,11 +1,11 @@
 {
   "name": "dash-tg-bot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.js",
-    "check": "node --check server.js && node --check public/app.js"
+    "start": "node backend/server.js",
+    "check": "node --check backend/server.js && node --check backend/security.js && node --check public/app.js"
   },
   "engines": {
     "node": ">=24"

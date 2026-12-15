@@ -8,7 +8,7 @@
 [![PM2](https://img.shields.io/badge/PM2-process_manager-2B037A?style=flat-square&logo=pm2)](https://pm2.keymetrics.io/)
 ![SQLite](https://img.shields.io/badge/SQLite-database-003B57?style=flat-square&logo=sqlite)
 ![Nginx](https://img.shields.io/badge/Nginx-HTTPS-009639?style=flat-square&logo=nginx)
-![Версия](https://img.shields.io/badge/версия-0.1.0-blue?style=flat-square)
+![Версия](https://img.shields.io/badge/версия-0.1.1-blue?style=flat-square)
 
 [Возможности](#возможности) · [Установка](#установка) · [Подключение ботов](#подключение-ботов) · [Обновление](#обновление)
 
@@ -69,8 +69,13 @@ flowchart LR
 | DB_TYPE | Тип базы данных — SQLite |
 | TOKEN_KEY | Ключ шифрования токенов |
 | INGEST_KEY | Ключ приёма событий |
+| PM2_ALLOWED_PROCESSES | Разрешённые имена процессов через запятую |
 
 Не публикуйте содержимое файла .env.
+
+## Защита
+
+Серверный код находится в backend/. API приёма событий доступен только локально через Nginx-конфигурацию установщика. Включены CSP, защита от межсайтовых запросов, ограничения неудачных попыток входа и размера запросов. Управление PM2 по умолчанию запрещено: перечислите разрешённые процессы в PM2_ALLOWED_PROCESSES и перезапустите панель. Не запускайте панель от root. Пароль остаётся в защищённом .env; авторизация Basic требует HTTPS. База переписок не шифруется.
 
 ## Подключение ботов
 
