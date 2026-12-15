@@ -112,4 +112,6 @@ app.post('/api/process',async(req,res)=>{
   }finally{pm2.disconnect();}
 });
 app.use((err,req,res,next)=>{console.error('Ошибка запроса',err.name);res.status(500).json({error:'Не удалось выполнить операцию'});});
-app.listen(8198,'127.0.0.1',()=>console.log('Dash TG Bot: 8198'));
+const port = Number(process.env.PANEL_PORT || 8198);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Некорректный PANEL_PORT');
+app.listen(port,'127.0.0.1',()=>console.log('Dash TG Bot: '+port));
