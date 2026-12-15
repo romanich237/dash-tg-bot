@@ -1,0 +1,115 @@
+import express from 'express';
+import pm2 from 'pm2';
+import { DatabaseSync } from 'node:sqlite';
+import { randomBytes, createCipheriv, createDecipheriv, timingSafeEqual } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+process.loadEnvFile();
+const { PANEL_PASSWORD, TOKEN_KEY, INGEST_KEY } = process.env;
+if (!PANEL_PASSWORD || !/^[a-f0-9]{64}$/i.test(TOKEN_KEY || '') || !INGEST_KEY) throw new Error('Настройте .env');
+const key = Buffer.from(TOKEN_KEY, 'hex');
+mkdirSync('data', { recursive: true, mode: 0o700 });
+const db = new DatabaseSync('data/panel.sqlite');
+db.exec(`PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS bots(id INTEGER PRIMARY KEY, name TEXT, token TEXT, process TEXT);
+CREATE TABLE IF NOT EXISTS chats(bot INTEGER, chat TEXT, name TEXT, consent INTEGER DEFAULT 0, PRIMARY KEY(bot,chat));
+CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, bot INTEGER, chat TEXT, direction TEXT, body TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS updates(bot INTEGER, update_id INTEGER, PRIMARY KEY(bot,update_id));`);
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({limit:'256kb'}));
+function equal(a,b) {
+  const x=Buffer.from(a || ''), y=Buffer.from(b || '');
+  return x.length===y.length && timingSafeEqual(x,y);
+}
+function encrypt(value) {
+  const iv=randomBytes(12), c=createCipheriv('aes-256-gcm',key,iv);
+  return [iv,c.update(value,'utf8'),c.final(),c.getAuthTag()].map(x=>x.toString('hex')).join(':');
+}
+function decrypt(value) {
+  const [iv,a,b,tag]=value.split(':').map(x=>Buffer.from(x,'hex'));
+  const d=createDecipheriv('aes-256-gcm',key,iv); d.setAuthTag(tag);
+  return Buffer.concat([d.update(a),d.update(b),d.final()]).toString();
+}
+function bot(id) {
+  const row=db.prepare('SELECT * FROM bots WHERE id=?').get(Number(id));
+  if(!row) throw new Error('Бот не найден');
+  return row;
+}
+async function telegram(token,method,body={}) {
+  const res=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+  const data=await res.json();
+  if(!data.ok) throw new Error('Telegram: '+(data.error_code || res.status));
+  return data.result;
+}
+app.post('/ingest/:id',(req,res)=>{
+  if(!equal(req.headers.authorization,'Bearer '+INGEST_KEY)) return res.sendStatus(401);
+  const b=bot(req.params.id), u=req.body, m=u.message;
+  if(!m || m.chat?.type!=='private' || !Number.isSafeInteger(u.update_id)) return res.sendStatus(204);
+  const chat=String(m.chat.id), body=String(m.text || m.caption || '[Вложение]');
+  db.exec('BEGIN');
+  try {
+    const inserted=db.prepare('INSERT OR IGNORE INTO updates VALUES (?,?)').run(b.id,u.update_id);
+    if(inserted.changes){
+      db.prepare('INSERT INTO chats(bot,chat,name) VALUES (?,?,?) ON CONFLICT(bot,chat) DO UPDATE SET name=excluded.name').run(b.id,chat,String(m.from?.first_name || chat));
+      if(body==='/subscribe' || body==='/unsubscribe') db.prepare('UPDATE chats SET consent=? WHERE bot=? AND chat=?').run(body==='/subscribe'?1:0,b.id,chat);
+      db.prepare("INSERT INTO messages(bot,chat,direction,body) VALUES (?,?,'in',?)").run(b.id,chat,body);
+    }
+    db.exec('COMMIT');
+  } catch(e){db.exec('ROLLBACK');throw e;}
+  res.sendStatus(204);
+});
+app.use((req,res,next)=>{
+  const expected='Basic '+Buffer.from('admin:'+PANEL_PASSWORD).toString('base64');
+  if(!equal(req.headers.authorization,expected)){res.set('WWW-Authenticate','Basic realm="Dash TG Bot"');return res.sendStatus(401);}
+  if(!['GET','HEAD'].includes(req.method) && req.headers['x-panel-request']!=='1') return res.sendStatus(403);
+  res.set('Cache-Control','no-store');next();
+});
+app.use(express.static('public'));
+app.get('/api/bots',(req,res)=>res.json(db.prepare('SELECT id,name,process FROM bots').all()));
+app.post('/api/bots',async(req,res)=>{
+  const {token,process:proc}=req.body;
+  if(typeof token!=='string'||!/^\d+:[\w-]+$/.test(token)||typeof proc!=='string'||! /^[\w.-]{0,80}$/.test(proc)||proc==='dash-tg-bot') return res.sendStatus(400);
+  const info=await telegram(token,'getMe');
+  db.prepare('INSERT INTO bots VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,token=excluded.token,process=excluded.process').run(info.id,info.username,encrypt(token),proc);
+  res.json({id:info.id});
+});
+app.get('/api/chats',(req,res)=>res.json(db.prepare('SELECT chats.*,bots.name AS bot_name FROM chats JOIN bots ON bots.id=chats.bot ORDER BY chats.name').all()));
+app.get('/api/messages/:bot/:chat',(req,res)=>res.json(db.prepare('SELECT * FROM messages WHERE bot=? AND chat=? ORDER BY id DESC LIMIT 200').all(Number(req.params.bot),req.params.chat).reverse()));
+async function send(b,chat,body){
+  await telegram(decrypt(b.token),'sendMessage',{chat_id:chat,text:body});
+  db.prepare("INSERT INTO messages(bot,chat,direction,body) VALUES (?,?,'out',?)").run(b.id,chat,body);
+}
+app.post('/api/reply',async(req,res)=>{
+  const {id,chat,body}=req.body;
+  if(typeof body!=='string'||!body.trim()||body.length>4096||!db.prepare('SELECT 1 FROM chats WHERE bot=? AND chat=?').get(Number(id),String(chat))) return res.sendStatus(400);
+  await send(bot(id),String(chat),body);res.json({ok:true});
+});
+let broadcasting=false;
+app.post('/api/broadcast',async(req,res)=>{
+  const {ids,body}=req.body;
+  if(!Array.isArray(ids)||!ids.length||typeof body!=='string'||!body.trim()||body.length>4096) return res.sendStatus(400);
+  if(broadcasting) return res.sendStatus(409);
+  const bots=[...new Set(ids.map(Number))].map(bot);
+  broadcasting=true;
+  let sent=0,failed=0;
+  try {
+    for(const b of bots) for(const c of db.prepare('SELECT chat FROM chats WHERE bot=? AND consent=1').all(b.id)){
+      try{await send(b,c.chat,body);sent++;}catch{failed++;}
+      await new Promise(r=>setTimeout(r,1100));
+    }
+    res.json({sent,failed});
+  }finally{broadcasting=false;}
+});
+app.post('/api/process',async(req,res)=>{
+  const b=bot(req.body.id), action=req.body.action;
+  if(!b.process||b.process==='dash-tg-bot'||!['start','stop','restart'].includes(action)) return res.sendStatus(400);
+  await new Promise((resolve,reject)=>pm2.connect(e=>e?reject(e):resolve()));
+  try{
+    const list=await new Promise((resolve,reject)=>pm2.list((e,v)=>e?reject(e):resolve(v)));
+    if(!list.some(p=>p.name===b.process)) return res.sendStatus(404);
+    await new Promise((resolve,reject)=>pm2[action](b.process,e=>e?reject(e):resolve()));
+    res.json({ok:true});
+  }finally{pm2.disconnect();}
+});
+app.use((err,req,res,next)=>{console.error('Ошибка запроса',err.name);res.status(500).json({error:'Не удалось выполнить операцию'});});
+app.listen(8198,'127.0.0.1',()=>console.log('Dash TG Bot: 8198'));
