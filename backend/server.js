@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS bots(id INTEGER PRIMARY KEY, name TEXT, token TEXT, p
 CREATE TABLE IF NOT EXISTS chats(bot INTEGER, chat TEXT, name TEXT, consent INTEGER DEFAULT 0, PRIMARY KEY(bot,chat));
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, bot INTEGER, chat TEXT, direction TEXT, body TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS updates(bot INTEGER, update_id INTEGER, PRIMARY KEY(bot,update_id));`);
+db.exec(`CREATE TABLE IF NOT EXISTS chat_reads(bot INTEGER, chat TEXT, last_id INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(bot,chat));
+CREATE INDEX IF NOT EXISTS messages_chat_id ON messages(bot,chat,id);
+CREATE INDEX IF NOT EXISTS messages_chat_direction ON messages(bot,chat,direction,id);`);
 const app = express();
 app.disable('x-powered-by');
 protect(app, process.env);
@@ -69,8 +72,27 @@ app.post('/api/bots',async(req,res)=>{
   db.prepare('INSERT INTO bots VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,token=excluded.token,process=excluded.process').run(info.id,info.username,encrypt(token),proc);
   res.json({id:info.id});
 });
-app.get('/api/chats',(req,res)=>res.json(db.prepare('SELECT chats.*,bots.name AS bot_name FROM chats JOIN bots ON bots.id=chats.bot ORDER BY chats.name').all()));
-app.get('/api/messages/:bot/:chat',(req,res)=>res.json(db.prepare('SELECT * FROM messages WHERE bot=? AND chat=? ORDER BY id DESC LIMIT 200').all(Number(req.params.bot),req.params.chat).reverse()));
+app.get('/api/chats',(req,res)=>{
+  const rows=db.prepare(`SELECT c.*, b.name AS bot_name, m.body AS last_body, m.created AS last_created, m.id AS last_id,
+    (SELECT COUNT(*) FROM messages x WHERE x.bot=c.bot AND x.chat=c.chat AND x.direction='in' AND x.id>COALESCE(r.last_id,0)) AS unread
+    FROM chats c JOIN bots b ON b.id=c.bot
+    LEFT JOIN messages m ON m.id=(SELECT MAX(id) FROM messages WHERE bot=c.bot AND chat=c.chat)
+    LEFT JOIN chat_reads r ON r.bot=c.bot AND r.chat=c.chat
+    ORDER BY m.id DESC LIMIT 1000`).all();
+  res.json(rows);
+});
+app.get('/api/messages/:bot/:chat',(req,res)=>{
+  const before=Number(req.query.before || Number.MAX_SAFE_INTEGER);
+  if(!Number.isSafeInteger(before)||before<1) return res.sendStatus(400);
+  const rows=db.prepare('SELECT * FROM messages WHERE bot=? AND chat=? AND id<? ORDER BY id DESC LIMIT 50').all(Number(req.params.bot),req.params.chat,before);
+  res.json(rows.reverse());
+});
+app.post('/api/read',(req,res)=>{
+  const {id,chat,last}=req.body || {};
+  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(last)||!db.prepare('SELECT 1 FROM messages WHERE bot=? AND chat=? AND id=?').get(id,String(chat),last)) return res.sendStatus(400);
+  db.prepare('INSERT INTO chat_reads VALUES (?,?,?) ON CONFLICT(bot,chat) DO UPDATE SET last_id=MAX(last_id,excluded.last_id)').run(id,String(chat),last);
+  res.json({ok:true});
+});
 async function send(b,chat,body){
   await telegram(decrypt(b.token),'sendMessage',{chat_id:chat,text:body});
   db.prepare("INSERT INTO messages(bot,chat,direction,body) VALUES (?,?,'out',?)").run(b.id,chat,body);
