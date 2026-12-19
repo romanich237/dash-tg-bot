@@ -69,3 +69,22 @@ test('валидация данных и фильтров',()=>{
   assert.equal(parseUserQuery({status:['unknown']}),null);
   assert.equal(profile('not_required',{user_id:'123'}).user_id,'123');
 });
+
+test('матрица включает всех ботов, даже без пользователей и при фильтрации',()=>{
+  const db=fixture(),registry=createUserRegistry(db);
+  db.exec("INSERT INTO bots VALUES(30,'empty_bot')");
+  registry.save(10,profile('not_subscribed'));
+  registry.save(20,profile('subscribed',{user_id:'456'}));
+  const all=registry.list(query());
+  assert.deepEqual(all.bots.map(b=>[b.id,b.username]),[[10,'bot_one'],[20,'bot_two'],[30,'empty_bot']]);
+  const user=all.users.find(u=>u.user_id==='123456789');
+  assert.deepEqual(user.bots.map(b=>b.bot_id),[10]);
+  assert.equal(user.bots[0].subscription_status,'not_subscribed');
+  assert.deepEqual(registry.list(query({bot:'10'})).bots,all.bots);
+  assert.deepEqual(registry.list(query({q:'не существует'})).bots,all.bots);
+  db.exec("UPDATE bots SET name='renamed_bot' WHERE id=10");
+  const renamed=registry.list(query());
+  assert.equal(renamed.bots[0].username,'renamed_bot');
+  assert.equal(renamed.users.find(u=>u.user_id==='123456789').bots[0].bot_id,10);
+  db.close();
+});

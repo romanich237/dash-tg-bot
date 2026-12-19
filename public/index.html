@@ -15,7 +15,8 @@
       <option value="not_required">Не требуется</option>
     </select>
   </div>
-  <div class="user-table"><table><thead><tr><th>Telegram ID</th><th>Имя</th><th>Фамилия</th><th>Username</th><th>Боты и обязательная подписка</th><th>Обновление</th></tr></thead><tbody id="userRows"></tbody></table></div>
+  <div class="user-legend"><span class="presence-label present">Есть в базе бота</span><span class="presence-label absent">Нет в базе бота</span></div>
+  <div class="user-table"><table><thead><tr id="userHeaders"><th scope="col">Telegram ID</th><th scope="col">Имя</th><th scope="col">Фамилия</th><th scope="col">Username</th><th scope="col">Обновление</th></tr></thead><tbody id="userRows"></tbody></table></div>
   <div class="pager"><button id="usersPrevious" disabled>Назад</button><span id="userPage"></span><button id="usersNext" disabled>Далее</button></div>
 </section>
 <dialog id="keyDialog"><h2>Ключ API бота</h2><p id="keyBot"></p><p>Скопируйте ключ сейчас: повторно посмотреть его нельзя. Храните его в конфигурации бота, не в исходном коде.</p><input id="apiKey" readonly aria-label="Ключ API"><button id="copyKey">Копировать</button><button id="closeKey">Закрыть</button></dialog>

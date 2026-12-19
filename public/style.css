@@ -11,10 +11,17 @@ header nav button[aria-pressed=true]{background:var(--accent);border-color:var(-
 .user-table table{width:100%;border-collapse:collapse;text-align:left;min-width:700px}
 .user-table th,.user-table td{padding:12px;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .user-table th{background:var(--bubble);color:var(--muted);font-size:12px;white-space:nowrap}
-.membership{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
-.subscription{font-size:12px;padding:3px 6px;border-radius:6px;background:var(--bubble);color:var(--muted)}
-.subscription.subscribed{color:#14804a;background:#dff7ea}
-.subscription.not_subscribed{color:#a52735;background:#fbe5e8}
+/* Цвет показывает наличие в базе бота, а не результат обязательной подписки. */
+.user-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.presence-label{display:inline-block;font-size:12px;padding:5px 8px;border-radius:6px}
+.presence-label.present,.user-table .bot-presence.present{background:#dff7ea;color:#145c36}
+.presence-label.absent,.user-table .bot-presence.absent{background:#fbe5e8;color:#952330}
+.dark .presence-label.present,.dark .user-table .bot-presence.present{background:#173c2b;color:#a9e8bb}
+.dark .presence-label.absent,.dark .user-table .bot-presence.absent{background:#48262e;color:#ffc2ca}
+.user-table .bot-presence{min-width:148px;border-inline-start:1px solid var(--line)}
+.bot-presence strong{display:block;font-size:14px}
+.membership-status,.membership-checked{display:block;margin-top:5px;font-size:12px;line-height:1.35;color:inherit}
+.membership-checked{opacity:.85;font-variant-numeric:tabular-nums}
 .pager{justify-content:center;margin-top:16px}
 dialog{max-width:min(460px,90vw);border:1px solid var(--line);border-radius:12px;padding:24px;background:var(--panel);color:var(--text)}
 dialog::backdrop{background:#0007}

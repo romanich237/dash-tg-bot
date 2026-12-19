@@ -113,8 +113,10 @@ async function refresh(){
   if(busy)return;busy=true;
   try{
     const b=await api('bots');
-    if(JSON.stringify(b)!==JSON.stringify(bots)){bots=b;renderBots();}
+    const botsChanged=JSON.stringify(b)!==JSON.stringify(bots);
+    if(botsChanged){bots=b;renderBots();}
     if(!$('chatView').hidden){await loadChats();await messages();}
+    else if(botsChanged)await loadUsers();
     status('Подключено');
   }finally{busy=false;}
 }
@@ -131,21 +133,32 @@ async function loadUsers(){
   if(g!==userGeneration||$('usersView').hidden)return;
   if(userOffset>0&&userOffset>=result.total){userOffset=Math.max(0,Math.floor((result.total-1)/50)*50);return loadUsers();}
   $('userTotal').textContent='Уникальных пользователей: '+result.total;
+  const columns=result.bots;
+  const headerLabels=['Telegram ID','Имя','Фамилия','Username',...columns.map(bot=>'@'+bot.username),'Обновление'];
+  $('userHeaders').replaceChildren(...headerLabels.map(label=>{
+    const th=el('th',label);
+    th.scope='col';
+    return th;
+  }));
   $('userRows').replaceChildren();
   for(const u of result.users){
     const row=el('tr');
     for(const field of [u.user_id,u.first_name,u.last_name||'—',u.username?'@'+u.username:'—'])row.append(el('td',field));
-    const cell=el('td');
-    for(const b of u.bots){
-      const item=el('div',undefined,'membership');
-      item.append(el('strong','@'+b.bot_username),el('span',statusNames[b.subscription_status]||'Неизвестно','subscription '+b.subscription_status));
-      if(b.subscription_checked_at)item.append(el('small',formatDate(b.subscription_checked_at)));
-      cell.append(item);
+    const memberships=new Map(u.bots.map(b=>[b.bot_id,b]));
+    for(const bot of columns){
+      const membership=memberships.get(bot.id);
+      const cell=el('td',undefined,'bot-presence '+(membership?'present':'absent'));
+      cell.append(el('strong',membership?'Есть':'Нет'));
+      if(membership){
+        cell.append(el('span','Подписка: '+(statusNames[membership.subscription_status]||'Неизвестно'),'membership-status'));
+        if(membership.subscription_checked_at)cell.append(el('small',formatDate(membership.subscription_checked_at),'membership-checked'));
+      }
+      row.append(cell);
     }
-    row.append(cell,el('td',formatDate(u.updated_at)));
+    row.append(el('td',formatDate(u.updated_at)));
     $('userRows').append(row);
   }
-  if(!result.users.length){const row=el('tr'),cell=el('td','Пользователи не найдены','empty');cell.colSpan=6;row.append(cell);$('userRows').append(row);}
+  if(!result.users.length){const row=el('tr'),cell=el('td','Пользователи не найдены','empty');cell.colSpan=headerLabels.length;row.append(cell);$('userRows').append(row);}
   $('userPage').textContent=result.total?(userOffset+1)+'–'+Math.min(userOffset+50,result.total)+' из '+result.total:'0';
   $('usersPrevious').disabled=userOffset===0;
   $('usersNext').disabled=userOffset+50>=result.total;

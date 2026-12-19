@@ -92,7 +92,8 @@ export function createUserRegistry(db) {
       .all(...args, offset);
     const memberships = db.prepare(`SELECT m.*,b.name AS bot_username FROM bot_users m JOIN bots b ON b.id=m.bot_id
       WHERE m.user_id=? ORDER BY b.name`);
-    return {total, users: users.map(user => ({...user, bots: memberships.all(user.user_id)}))};
+    const bots = db.prepare('SELECT id, name AS username FROM bots ORDER BY id').all();
+    return {total, bots, users: users.map(user => ({...user, bots: memberships.all(user.user_id)}))};
   }
   return {save, rotateKey, authenticate, list, revokeKey: botId => db.prepare('DELETE FROM bot_api_keys WHERE bot_id=?').run(botId)};
 }
