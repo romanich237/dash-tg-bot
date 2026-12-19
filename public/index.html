@@ -1,6 +1,22 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dash TG Bot</title><link rel="stylesheet" href="/style.css"></head>
-<body><header><strong>Dash TG Bot</strong><span id="status" role="status">Подключение…</span><button id="theme" type="button">Тема</button></header>
-<main><aside><h2>Боты</h2><form id="add"><input name="token" type="password" placeholder="Токен Telegram" required autocomplete="off"><input name="process" placeholder="Процесс PM2"><button>Подключить</button></form><div id="bots"></div><details><summary>Рассылка</summary><p>Только подписчикам выбранных ботов.</p><textarea id="broadcastText" maxlength="4096" placeholder="Сообщение"></textarea><button id="broadcast">Отправить</button></details></aside>
-<section class="dialogs"><h2>Диалоги <span id="count"></span></h2><input id="search" placeholder="Поиск по имени, ID или тексту"><select id="filter"><option value="">Все боты</option></select><label><input id="unread" type="checkbox"> Только непрочитанные</label><div id="chats"></div></section>
-<section class="conversation"><div class="chathead"><button id="back" type="button">Назад</button><div><h2 id="title">Выберите диалог</h2><small id="subtitle"></small></div></div><div id="messages" role="log"><p class="empty">Здесь появится переписка</p></div><button id="older" hidden>Загрузить предыдущие</button><form id="reply"><textarea id="replyText" maxlength="4096" required disabled placeholder="Написать сообщение…"></textarea><button id="send" disabled>Отправить</button></form></section></main><script type="module" src="/app.js"></script></body></html>
+<body><header><strong>Dash TG Bot</strong><nav><button id="showChats" type="button" aria-pressed="true">Чаты</button><button id="showUsers" type="button" aria-pressed="false">Пользователи</button></nav><span id="status" role="status">Подключение…</span><button id="theme" type="button">Тема</button></header>
+<main id="chatView"><aside><h2>Боты</h2><form id="add"><input name="token" type="password" placeholder="Токен Telegram" required autocomplete="off"><input name="process" placeholder="Процесс PM2"><button>Подключить</button></form><div id="bots"></div><details><summary>Рассылка</summary><p>Только подписчикам выбранных ботов.</p><textarea id="broadcastText" maxlength="4096" placeholder="Сообщение"></textarea><button id="broadcast">Отправить</button></details></aside>
+<section class="dialogs"><h2>Диалоги <span id="count"></span></h2><input id="search" maxlength="256" placeholder="Поиск по имени, ID или истории"><select id="filter"><option value="">Все боты</option></select><label><input id="unread" type="checkbox"> Только непрочитанные</label><div id="chats"></div></section>
+<section class="conversation"><div class="chathead"><button id="back" type="button">Назад</button><div><h2 id="title">Выберите диалог</h2><small id="subtitle"></small></div></div><div id="messages" role="log"><p class="empty">Здесь появится переписка</p></div><button id="older" hidden>Загрузить предыдущие</button><form id="reply"><textarea id="replyText" maxlength="4096" required disabled placeholder="Написать сообщение…"></textarea><button id="send" disabled>Отправить</button></form></section></main>
+<section id="usersView" hidden>
+  <div class="users-head"><div><h2>Общая база пользователей</h2><small id="userTotal"></small></div><button id="reloadUsers">Обновить</button></div>
+  <div class="user-filters">
+    <input id="userSearch" maxlength="256" placeholder="Имя, @username или Telegram ID" aria-label="Поиск пользователей">
+    <select id="userBot" aria-label="Бот"><option value="">Все боты</option></select>
+    <select id="userStatus" aria-label="Обязательная подписка">
+      <option value="">Любой статус подписки</option><option value="subscribed">Подписан</option>
+      <option value="not_subscribed">Не подписан</option><option value="unknown">Неизвестно</option>
+      <option value="not_required">Не требуется</option>
+    </select>
+  </div>
+  <div class="user-table"><table><thead><tr><th>Telegram ID</th><th>Имя</th><th>Фамилия</th><th>Username</th><th>Боты и обязательная подписка</th><th>Обновление</th></tr></thead><tbody id="userRows"></tbody></table></div>
+  <div class="pager"><button id="usersPrevious" disabled>Назад</button><span id="userPage"></span><button id="usersNext" disabled>Далее</button></div>
+</section>
+<dialog id="keyDialog"><h2>Ключ API бота</h2><p id="keyBot"></p><p>Скопируйте ключ сейчас: повторно посмотреть его нельзя. Храните его в конфигурации бота, не в исходном коде.</p><input id="apiKey" readonly aria-label="Ключ API"><button id="copyKey">Копировать</button><button id="closeKey">Закрыть</button></dialog>
+<script type="module" src="/app.js"></script></body></html>
