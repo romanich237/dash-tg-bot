@@ -95,7 +95,17 @@ export function createUserRegistry(db) {
     const bots = db.prepare('SELECT id, name AS username FROM bots ORDER BY id').all();
     return {total, bots, users: users.map(user => ({...user, bots: memberships.all(user.user_id)}))};
   }
-  return {save, rotateKey, authenticate, list, revokeKey: botId => db.prepare('DELETE FROM bot_api_keys WHERE bot_id=?').run(botId)};
+  function snapshot(maxCells) {
+    const bots = db.prepare('SELECT id, name AS username FROM bots ORDER BY id').all();
+    const count = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+    if ((count+1)*(bots.length+5)>maxCells) return null;
+    return {
+      bots,
+      users:db.prepare('SELECT * FROM users ORDER BY user_id').all(),
+      memberships:db.prepare('SELECT bot_id,user_id,subscription_status FROM bot_users').all()
+    };
+  }
+  return {save, rotateKey, authenticate, list, snapshot, revokeKey: botId => db.prepare('DELETE FROM bot_api_keys WHERE bot_id=?').run(botId)};
 }
 
 export function parseUserQuery(query) {

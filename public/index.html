@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dash TG Bot</title><link rel="stylesheet" href="/style.css"></head>
-<body><header><strong>Dash TG Bot</strong><nav><button id="showChats" type="button" aria-pressed="true">Чаты</button><button id="showUsers" type="button" aria-pressed="false">Пользователи</button></nav><span id="status" role="status">Подключение…</span><button id="theme" type="button">Тема</button></header>
+<body><header><strong>Dash TG Bot</strong><nav><button id="showChats" type="button" aria-pressed="true">Чаты</button><button id="showUsers" type="button" aria-pressed="false">Пользователи</button><button id="showSheets" type="button" aria-pressed="false">Google Таблицы</button></nav><span id="status" role="status">Подключение…</span><button id="theme" type="button">Тема</button></header>
 <main id="chatView"><aside><h2>Боты</h2><form id="add"><input name="token" type="password" placeholder="Токен Telegram" required autocomplete="off"><input name="process" placeholder="Процесс PM2"><button>Подключить</button></form><div id="bots"></div><details><summary>Рассылка</summary><p>Только подписчикам выбранных ботов.</p><textarea id="broadcastText" maxlength="4096" placeholder="Сообщение"></textarea><button id="broadcast">Отправить</button></details></aside>
 <section class="dialogs"><h2>Диалоги <span id="count"></span></h2><input id="search" maxlength="256" placeholder="Поиск по имени, ID или истории"><select id="filter"><option value="">Все боты</option></select><label><input id="unread" type="checkbox"> Только непрочитанные</label><div id="chats"></div></section>
 <section class="conversation"><div class="chathead"><button id="back" type="button">Назад</button><div><h2 id="title">Выберите диалог</h2><small id="subtitle"></small></div></div><div id="messages" role="log"><p class="empty">Здесь появится переписка</p></div><button id="older" hidden>Загрузить предыдущие</button><form id="reply"><textarea id="replyText" maxlength="4096" required disabled placeholder="Написать сообщение…"></textarea><button id="send" disabled>Отправить</button></form></section></main>
@@ -18,6 +18,95 @@
   <div class="user-legend"><span class="presence-label present">Есть в базе бота</span><span class="presence-label absent">Нет в базе бота</span></div>
   <div class="user-table"><table><thead><tr id="userHeaders"><th scope="col">Telegram ID</th><th scope="col">Имя</th><th scope="col">Фамилия</th><th scope="col">Username</th><th scope="col">Обновление</th></tr></thead><tbody id="userRows"></tbody></table></div>
   <div class="pager"><button id="usersPrevious" disabled>Назад</button><span id="userPage"></span><button id="usersNext" disabled>Далее</button></div>
+</section>
+<section id="sheetsView" class="sheets-view" hidden>
+  <div class="sheets-intro">
+    <h1>Google Таблицы</h1>
+    <p>Синхронизация общей базы пользователей из SQLite в отдельный лист с цветными столбцами ботов. Данные в других листах не изменяются.</p>
+  </div>
+  <div class="sheets-status">
+    <div><small>Синхронизация</small><strong id="sheetsEnabled">Проверка…</strong></div>
+    <div><small>Последнее обновление</small><strong id="sheetsLast">—</strong></div>
+    <div><small>Интервал</small><strong id="sheetsInterval">—</strong></div>
+    <div><small>Выгружено пользователей</small><strong id="sheetsCount">—</strong></div>
+    <div class="sheets-actions">
+      <button id="sheetsCheck" type="button" disabled>Проверить подключение</button>
+      <button id="sheetsSync" type="button" disabled>Синхронизировать сейчас</button>
+    </div>
+    <p id="sheetsFeedback" role="status"></p>
+    <p id="sheetsError" class="sheets-error" role="alert" hidden></p>
+  </div>
+  <h2>Как подключить Google Таблицы</h2>
+  <ol class="setup-steps">
+    <li>
+      <div>
+        <h3>Создайте проект Google Cloud</h3>
+        <p>Откройте <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">Google Cloud Console</a>, создайте проект, например One Dash TG, и выберите его в верхнем меню.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h3>Включите Google Sheets API</h3>
+        <p>В выбранном проекте откройте <a href="https://console.cloud.google.com/apis/library/sheets.googleapis.com" target="_blank" rel="noopener noreferrer">страницу Google Sheets API</a> и нажмите «Включить» (Enable).</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h3>Создайте сервисный аккаунт</h3>
+        <p>Перейдите в <a href="https://console.cloud.google.com/iam-admin/serviceaccounts" target="_blank" rel="noopener noreferrer">IAM и администрирование → Сервисные аккаунты</a>. Нажмите «Создать сервисный аккаунт», укажите имя и завершите создание. Выдавать аккаунту роль владельца проекта или права администратора не нужно.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h3>Получите JSON-ключ</h3>
+        <p>Откройте созданный аккаунт, перейдите во вкладку «Ключи» (Keys) → «Добавить ключ» → «Создать новый ключ». Выберите JSON и скачайте файл. Если организация запрещает создание ключей, обратитесь к администратору — не отключайте защитные политики самостоятельно.</p>
+        <p class="setup-warning">Не отправляйте этот файл в GitHub, Telegram или другие чаты и не размещайте его в папке public. Это секретный ключ.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h3>Создайте таблицу и предоставьте доступ</h3>
+        <p>Создайте новую <a href="https://sheets.google.com/create" target="_blank" rel="noopener noreferrer">Google Таблицу</a>. В настройках доступа укажите email сервисного аккаунта (поле <code>client_email</code> в JSON) и роль «Редактор». Общий доступ оставьте ограниченным.</p>
+        <p>Скопируйте ID из адресной строки — часть между <code>/d/</code> и <code>/edit</code>.</p>
+        <pre><code>https://docs.google.com/spreadsheets/d/ИДЕНТИФИКАТОР/edit</code></pre>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h3>Разместите ключ на сервере</h3>
+        <p>Передайте скачанный файл защищённым способом в домашний каталог пользователя, под которым запущен PM2, назовите его <code>credentials.json</code> и выполните от этого же пользователя:</p>
+        <pre><code>chmod 600 ~/credentials.json
+sudo install -d -m 700 -o "$(id -un)" /etc/dash-tg-bot
+sudo install -m 600 -o "$(id -un)" ~/credentials.json /etc/dash-tg-bot/google-credentials.json</code></pre>
+        <p>После проверки подключения удалите промежуточную копию с сервера. Ключ хранится за пределами репозитория.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h3>Настройте .env</h3>
+        <p>В каталоге One Dash TG откройте <code>.env</code>, добавьте значения ниже, замените ID таблицы на свой и сохраните файл. Интервал указывается в секундах (от 60 до 86400).</p>
+        <pre id="sheetsEnv"><code>GOOGLE_SHEETS_ENABLED=false
+GOOGLE_SHEETS_ID=ВАШ_ID_ТАБЛИЦЫ
+GOOGLE_APPLICATION_CREDENTIALS=/etc/dash-tg-bot/google-credentials.json
+GOOGLE_SHEETS_SYNC_INTERVAL=60</code></pre>
+        <button id="copySheetsEnv" type="button">Скопировать пример .env</button>
+        <p>Перезапустите панель: <code>pm2 restart dash-tg-bot</code>.</p>
+      </div>
+    </li>
+    <li>
+      <div>
+        <h3>Проверьте подключение и включите синхронизацию</h3>
+        <p>Нажмите «Проверить подключение» выше. Если чтение таблицы доступно, установите <code>GOOGLE_SHEETS_ENABLED=true</code> в .env и снова перезапустите панель. При первом экспорте создастся лист «Пользователи One Dash TG».</p>
+        <p>Не редактируйте этот лист вручную: он обновляется из SQLite, изменения на нём будут заменены. Убедитесь, что пользователи уведомлены о хранении и переносе данных в Google Таблицы.</p>
+      </div>
+    </li>
+  </ol>
+  <details class="sheet-troubleshooting">
+    <summary>Если подключение не работает</summary>
+    <ul><li>401 / 403 — проверьте включение API, JSON-ключ и выдачу прав редактора.</li><li>404 — проверьте ID и доступ к таблице.</li><li>429 — превышена квота Google API, следующая синхронизация повторится по расписанию.</li><li>Если лист с таким именем уже создан вручную, переименуйте его или используйте новую таблицу.</li><li>При утечке ключа немедленно удалите его в Google Cloud и создайте новый.</li></ul>
+    <p>При ошибке SQLite остаётся основной базой. Большой экспорт может выполняться несколькими частями; при прерывании следующий запуск перезапишет управляемый лист. Текущий лимит — 500 000 ячеек за синхронизацию.</p>
+  </details>
+  <p class="sheets-source"><a href="https://developers.google.com/workspace/guides/create-credentials" target="_blank" rel="noopener noreferrer">Документация Google по сервисным аккаунтам</a> · <a href="https://cloud.google.com/iam/docs/best-practices-for-managing-service-account-keys" target="_blank" rel="noopener noreferrer">Защита ключей</a></p>
 </section>
 <dialog id="keyDialog"><h2>Ключ API бота</h2><p id="keyBot"></p><p>Скопируйте ключ сейчас: повторно посмотреть его нельзя. Храните его в конфигурации бота, не в исходном коде.</p><input id="apiKey" readonly aria-label="Ключ API"><button id="copyKey">Копировать</button><button id="closeKey">Закрыть</button></dialog>
 <script type="module" src="/app.js"></script></body></html>

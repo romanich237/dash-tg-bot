@@ -34,3 +34,27 @@ dialog button{margin-right:8px}
   #usersView{padding:12px}
   .user-filters input,.user-filters select{flex-basis:100%}
 }
+
+/* Настройка интеграции с Google Таблицами */
+header nav{flex-wrap:wrap}
+.sheets-view{padding:24px;min-height:calc(100dvh - 60px);border:0;max-width:1060px;margin:0 auto}
+.sheets-intro h1{font-size:24px;margin:0 0 8px}
+.sheets-intro p,.setup-steps p,.sheet-troubleshooting p{line-height:1.6}
+.sheets-status{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--bubble);margin:22px 0}
+.sheets-status strong{display:block;margin-top:6px;overflow-wrap:anywhere}
+.sheets-actions,.sheets-status>p{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin:0}
+#sheetsSync:not(:disabled){background:var(--accent);color:white;border-color:var(--accent)}
+.sheets-error{color:#952330}.dark .sheets-error{color:#ffc2ca}
+.setup-steps{margin:0;padding-left:32px;display:grid;gap:12px}
+.setup-steps li{padding:14px;border:1px solid var(--line);border-radius:10px}
+.setup-steps li::marker{font-weight:700;color:var(--accent)}
+.setup-steps h3{margin:0;font-size:16px}
+.setup-steps p{margin:8px 0}
+.sheets-view a{color:var(--accent)}
+.sheets-view pre{max-width:100%;overflow-x:auto;padding:12px;background:var(--bubble);border-radius:8px;line-height:1.5;font-size:13px}
+.setup-warning{border-left:3px solid #d6a13e;padding-left:10px}
+.sheet-troubleshooting{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:16px}
+.sheet-troubleshooting li{margin:7px 0}
+.sheets-source{font-size:12px;color:var(--muted);line-height:1.7}
+@media(max-width:850px){.sheets-status{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.sheets-view{padding:12px}.sheets-status{padding:12px;gap:12px}.setup-steps{padding-left:24px}.setup-steps li{padding:10px}}

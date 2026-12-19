@@ -42,6 +42,10 @@ test('HTTP: передача профиля, авторизация панели
   }
   assert.ok(started,errors);
   assert.equal((await get('/api/users','')).status,401);
+  assert.equal((await get('/api/google-sheets','')).status,401);
+  assert.equal((await (await get('/api/google-sheets')).json()).enabled,false);
+  assert.equal((await post('/api/google-sheets/sync',{})).status,409);
+  assert.equal((await (await post('/api/google-sheets/check',{})).json()).ok,false);
   const newKey=await post('/api/bot-key',{id:10,action:'rotate'});
   assert.equal(newKey.status,200);
   const {key}=await newKey.json();

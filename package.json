@@ -1,11 +1,11 @@
 {
   "name": "dash-tg-bot",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node backend/server.js",
-    "check": "node --check backend/server.js && node --check backend/security.js && node --check public/app.js && node --check backend/users.js",
+    "check": "node --check backend/server.js && node --check backend/security.js && node --check public/app.js && node --check backend/users.js && node --check backend/google-sheets.js",
     "test": "node --test"
   },
   "engines": {
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "express": "^5.1.0",
+    "google-auth-library": "^10.9.1",
     "pm2": "^6.0.0"
   }
 }

@@ -116,7 +116,8 @@ async function refresh(){
     const botsChanged=JSON.stringify(b)!==JSON.stringify(bots);
     if(botsChanged){bots=b;renderBots();}
     if(!$('chatView').hidden){await loadChats();await messages();}
-    else if(botsChanged)await loadUsers();
+    else if(!$('usersView').hidden&&botsChanged)await loadUsers();
+    else if(!$('sheetsView').hidden)await loadSheets();
     status('Подключено');
   }finally{busy=false;}
 }
@@ -171,15 +172,42 @@ $('userSearch').oninput=searchUsers;$('userBot').onchange=searchUsers;$('userSta
 $('reloadUsers').onclick=run(loadUsers);
 $('usersPrevious').onclick=run(async()=>{userOffset=Math.max(0,userOffset-50);await loadUsers();});
 $('usersNext').onclick=run(async()=>{userOffset+=50;await loadUsers();});
-$('showUsers').onclick=run(async()=>{
-  $('chatView').hidden=true;$('usersView').hidden=false;
-  $('showUsers').setAttribute('aria-pressed','true');$('showChats').setAttribute('aria-pressed','false');
-  await loadUsers();
-});
-$('showChats').onclick=run(async()=>{
-  $('usersView').hidden=true;$('chatView').hidden=false;
-  $('showUsers').setAttribute('aria-pressed','false');$('showChats').setAttribute('aria-pressed','true');
-  await refresh();
+function showView(name){
+  for(const [view,buttonId,id] of [['chats','showChats','chatView'],['users','showUsers','usersView'],['sheets','showSheets','sheetsView']]){
+    $(id).hidden=view!==name;
+    $(buttonId).setAttribute('aria-pressed',String(view===name));
+  }
+}
+$('showUsers').onclick=run(async()=>{showView('users');await loadUsers();});
+$('showChats').onclick=run(async()=>{showView('chats');await refresh();});
+$('showSheets').onclick=run(async()=>{showView('sheets');await loadSheets();});
+let sheetsAction=false;
+async function loadSheets(){
+  const s=await api('google-sheets');
+  $('sheetsEnabled').textContent=s.running?'Выполняется':!s.configured?'Не настроена':s.enabled?'Включена':'Отключена';
+  $('sheetsLast').textContent=s.lastSuccess?new Date(s.lastSuccess).toLocaleString('ru-RU').replace(',',''):'—';
+  $('sheetsInterval').textContent=s.interval+' сек.';
+  $('sheetsCount').textContent=s.exportedUsers??'—';
+  $('sheetsCheck').disabled=sheetsAction||!s.configured||s.running||s.checking;
+  $('sheetsSync').disabled=sheetsAction||!s.configured||!s.enabled||s.running||s.checking;
+  $('sheetsError').hidden=!s.lastError;
+  $('sheetsError').textContent=s.lastError||'';
+}
+async function sheetsCommand(command){
+  if(sheetsAction)return;
+  sheetsAction=true;$('sheetsCheck').disabled=true;$('sheetsSync').disabled=true;
+  $('sheetsFeedback').textContent=command==='check'?'Проверяем доступ…':'Запускаем синхронизацию…';
+  try{
+    const result=await api('google-sheets/'+command,{});
+    $('sheetsFeedback').textContent=command==='check'?(result.ok?'Чтение таблицы доступно. Право записи будет проверено при синхронизации.':result.error):'Синхронизация запущена. Результат появится в статусе.';
+  }catch(error){$('sheetsFeedback').textContent=error.message;}
+  finally{sheetsAction=false;await loadSheets();}
+}
+$('sheetsCheck').onclick=run(()=>sheetsCommand('check'));
+$('sheetsSync').onclick=run(()=>sheetsCommand('sync'));
+$('copySheetsEnv').onclick=run(async()=>{
+  await navigator.clipboard.writeText($('sheetsEnv').textContent);
+  status('Пример .env скопирован');
 });
 $('closeKey').onclick=()=>$('keyDialog').close();
 $('keyDialog').onclose=()=>{$('apiKey').value='';};

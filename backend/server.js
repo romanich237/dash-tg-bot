@@ -1,10 +1,11 @@
 import express from 'express';
 import { protect, equal } from './security.js';
 import { createUserRegistry, parseProfile, parseUserQuery } from './users.js';
+import { createSheetsSync } from './google-sheets.js';
 import { fileURLToPath } from 'node:url';
 process.umask(0o077);
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, createCipheriv, createDecipheriv, timingSafeEqual } from 'node:crypto';
+import { randomBytes, createCipheriv, createDecipheriv, timingSafeEqual, createHmac } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 process.loadEnvFile();
 const { TOKEN_KEY, INGEST_KEY } = process.env;
@@ -21,6 +22,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS chat_reads(bot INTEGER, chat TEXT, last_id I
 CREATE INDEX IF NOT EXISTS messages_chat_id ON messages(bot,chat,id);
 CREATE INDEX IF NOT EXISTS messages_chat_direction ON messages(bot,chat,direction,id);`);
 const registry = createUserRegistry(db);
+const sheets = createSheetsSync({
+  env:process.env,root:fileURLToPath(new URL('../',import.meta.url)),registry,
+  marker:createHmac('sha256',key).update('one-dash-tg-sheets-v1').digest('hex')
+});
 const app = express();
 app.disable('x-powered-by');
 protect(app, process.env);
@@ -104,6 +109,12 @@ app.post('/api/bots',async(req,res)=>{
   const info=await telegram(token,'getMe');
   db.prepare('INSERT INTO bots VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,token=excluded.token,process=excluded.process').run(info.id,info.username,encrypt(token),proc);
   res.json({id:info.id});
+});
+app.get('/api/google-sheets',(req,res)=>res.json(sheets.status()));
+app.post('/api/google-sheets/check',async(req,res)=>res.json(await sheets.check()));
+app.post('/api/google-sheets/sync',(req,res)=>{
+  const started=sheets.trigger();
+  res.status(started?202:409).json({ok:started,...sheets.status()});
 });
 app.get('/api/users',(req,res)=>{
   const query = parseUserQuery(req.query);
